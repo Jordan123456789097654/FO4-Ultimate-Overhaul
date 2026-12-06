@@ -166,8 +166,8 @@ namespace FO4UltimateOverhaul.Installer
         public MainForm()
         {
             Text = "FO4 Ultimate Overhaul — Installer & Launcher v" + Program.BundledVersion;
-            Size = new Size(780, 680);
-            MinimumSize = new Size(760, 650);
+            Size = new Size(780, 780);
+            MinimumSize = new Size(760, 770);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = _bg;
             ForeColor = _text;
@@ -275,32 +275,57 @@ namespace FO4UltimateOverhaul.Installer
             });
             Controls.Add(cardCfg);
 
+            // Presets & Tools card
+            var cardTools = CreateCard(20, 434, 724, 92);
+            cardTools.Controls.Add(new Label { Text = "Presets & Tools", Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Location = new Point(14, 8), AutoSize = true });
+            cardTools.Controls.Add(new Label { Text = "Preset:", Location = new Point(14, 38), AutoSize = true, ForeColor = _muted });
+            _cmbPreset = CreateCombo(70, 35, 200, new[] { "Custom", "Vanilla+ (light gore)", "Brutal (balanced)", "Extreme (max gore + hardcore AI)", "Sandbox (all cheats + unlimited)" }, 0);
+            _cmbPreset.SelectedIndexChanged += (_, _) => ApplyPreset(_cmbPreset.SelectedIndex);
+            var btnUpdate = CreateButton("Check Updates", 284, 32, 120, 28, _border);
+            btnUpdate.Click += async (_, _) => await CheckForUpdatesAsync();
+            var btnBackup = CreateButton("Backup Config", 410, 32, 120, 28, _border);
+            btnBackup.Click += (_, _) => BackupConfig();
+            var btnRestore = CreateButton("Restore Backup", 536, 32, 120, 28, _border);
+            btnRestore.Click += (_, _) => RestoreConfig();
+            var btnOpenGame = CreateButton("Open Game Folder", 14, 62, 150, 24, _border);
+            btnOpenGame.Click += (_, _) => OpenFolder(_txtGameDir.Text.Trim());
+            var btnOpenCfg = CreateButton("Open Config Folder", 170, 62, 150, 24, _border);
+            btnOpenCfg.Click += (_, _) => OpenFolder(Path.Combine(_txtGameDir.Text.Trim(), "Data", "F4SE", "Plugins"));
+            var btnF4se = CreateButton("Get F4SE", 326, 62, 100, 24, _border);
+            btnF4se.Click += (_, _) => Process.Start(new ProcessStartInfo("https://f4se.silverlock.org/") { UseShellExecute = true });
+            var btnRepo = CreateButton("GitHub Repo", 432, 62, 110, 24, _border);
+            btnRepo.Click += (_, _) => Process.Start(new ProcessStartInfo("https://github.com/Jordan123456789097654/FO4-Ultimate-Overhaul") { UseShellExecute = true });
+            var btnReset = CreateButton("Reset Defaults", 548, 62, 108, 24, _border);
+            btnReset.Click += (_, _) => ApplyPreset(3);
+            cardTools.Controls.AddRange(new Control[] { _cmbPreset, btnUpdate, btnBackup, btnRestore, btnOpenGame, btnOpenCfg, btnF4se, btnRepo, btnReset });
+            Controls.Add(cardTools);
+
             // Action Buttons + Progress
-            _btnInstall = CreateButton("Install / Update Mod", 20, 434, 190, 40, _accentGreen);
+            _btnInstall = CreateButton("Install / Update Mod", 20, 538, 190, 40, _accentGreen);
             _btnInstall.ForeColor = Color.FromArgb(12, 18, 14);
             _btnInstall.Click += async (_, _) => await InstallOrUpdateAsync(false);
 
-            _btnRepair = CreateButton("Repair Config", 220, 434, 140, 40, _border);
+            _btnRepair = CreateButton("Repair Config", 220, 538, 140, 40, _border);
             _btnRepair.Click += async (_, _) => await InstallOrUpdateAsync(true);
 
-            _btnUninstall = CreateButton("Uninstall", 370, 434, 130, 40, _accentRed);
+            _btnUninstall = CreateButton("Uninstall", 370, 538, 130, 40, _accentRed);
             _btnUninstall.Click += (_, _) => UninstallMod();
 
-            _btnLaunch = CreateButton("Launch Fallout 4 (F4SE)", 514, 434, 230, 40, _accentBlue);
+            _btnLaunch = CreateButton("Launch Fallout 4 (F4SE)", 514, 538, 230, 40, _accentBlue);
             _btnLaunch.ForeColor = Color.FromArgb(10, 18, 24);
             _btnLaunch.Click += (_, _) => LaunchGame();
 
             Controls.AddRange(new Control[] { _btnInstall, _btnRepair, _btnUninstall, _btnLaunch });
 
-            _progress = new ProgressBar { Location = new Point(20, 484), Width = 724, Height = 12, Style = ProgressBarStyle.Continuous };
-            _lblProgress = new Label { Text = "Ready.", Location = new Point(20, 500), AutoSize = true, ForeColor = _muted };
+            _progress = new ProgressBar { Location = new Point(20, 588), Width = 724, Height = 12, Style = ProgressBarStyle.Continuous };
+            _lblProgress = new Label { Text = "Ready.", Location = new Point(20, 604), AutoSize = true, ForeColor = _muted };
             Controls.Add(_progress);
             Controls.Add(_lblProgress);
 
             _logBox = new RichTextBox
             {
-                Location = new Point(20, 524),
-                Size = new Size(724, 102),
+                Location = new Point(20, 628),
+                Size = new Size(724, 100),
                 BackColor = Color.FromArgb(14, 17, 22),
                 ForeColor = _muted,
                 BorderStyle = BorderStyle.FixedSingle,
@@ -308,6 +333,106 @@ namespace FO4UltimateOverhaul.Installer
                 Font = new Font("Consolas", 8.5f)
             };
             Controls.Add(_logBox);
+        }
+
+        private ComboBox _cmbPreset;
+
+        private void ApplyPreset(int idx)
+        {
+            switch (idx)
+            {
+                case 1: // Vanilla+
+                    _cmbGorePreset.SelectedItem = "Vanilla"; _cmbAiDiff.SelectedItem = "Vanilla";
+                    _numEconMult.Value = 1.0m; _chkViewerDiscretion.Checked = false;
+                    _chkUnlimitedBudget.Checked = false; _chkZeroFusion.Checked = false;
+                    break;
+                case 2: // Brutal
+                    _cmbGorePreset.SelectedItem = "Brutal"; _cmbAiDiff.SelectedItem = "Aggressive";
+                    _numEconMult.Value = 2.0m; _chkViewerDiscretion.Checked = true;
+                    _chkUnlimitedBudget.Checked = false; _chkZeroFusion.Checked = false;
+                    break;
+                case 3: // Extreme
+                    _cmbGorePreset.SelectedItem = "Extreme"; _cmbAiDiff.SelectedItem = "Hardcore";
+                    _numEconMult.Value = 2.5m; _chkViewerDiscretion.Checked = true;
+                    _chkUnlimitedBudget.Checked = true; _chkZeroFusion.Checked = true;
+                    break;
+                case 4: // Sandbox
+                    _cmbGorePreset.SelectedItem = "Extreme"; _cmbAiDiff.SelectedItem = "Aggressive";
+                    _numEconMult.Value = 10.0m; _chkViewerDiscretion.Checked = true;
+                    _chkUnlimitedBudget.Checked = true; _chkZeroFusion.Checked = true;
+                    _chkGore.Checked = _chkSquad.Checked = _chkSyndicate.Checked = _chkSettlement.Checked = _chkCheats.Checked = true;
+                    break;
+                default: return;
+            }
+            Log("Applied preset: " + _cmbPreset.SelectedItem);
+        }
+
+        private async Task CheckForUpdatesAsync()
+        {
+            try
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("FO4UltimateOverhaul-Installer/" + Program.BundledVersion);
+                string json = await http.GetStringAsync("https://raw.githubusercontent.com/Jordan123456789097654/FO4-Ultimate-Overhaul/main/version.json");
+                using var doc = JsonDocument.Parse(json);
+                string latest = doc.RootElement.GetProperty("version").GetString();
+                if (latest != Program.BundledVersion)
+                    Log("Update available: v" + latest + " (you have v" + Program.BundledVersion + "). Click Install / Update Mod.");
+                else
+                    Log("You are up to date (v" + latest + ").");
+            }
+            catch (Exception ex)
+            {
+                Log("Update check failed: " + ex.Message);
+            }
+        }
+
+        private string BackupPath() => Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "FO4UltimateOverhaul.backup.json");
+
+        private void BackupConfig()
+        {
+            try
+            {
+                File.WriteAllText(BackupPath(), JsonSerializer.Serialize(ReadUiConfig(), new JsonSerializerOptions { WriteIndented = true }));
+                Log("Backed up settings to " + BackupPath());
+            }
+            catch (Exception ex) { Log("Backup failed: " + ex.Message); }
+        }
+
+        private void RestoreConfig()
+        {
+            try
+            {
+                if (!File.Exists(BackupPath())) { Log("No backup found."); return; }
+                var cfg = JsonSerializer.Deserialize<OverhaulConfig>(File.ReadAllText(BackupPath()));
+                if (cfg == null) return;
+                _chkGore.Checked = cfg.enableGoreModule;
+                _chkSquad.Checked = cfg.enableSquadModule;
+                _chkSyndicate.Checked = cfg.enableSyndicateModule;
+                _chkSettlement.Checked = cfg.enableSettlementModule;
+                _chkCheats.Checked = cfg.enableCheatsModule;
+                _chkViewerDiscretion.Checked = cfg.showViewerDiscretion;
+                _chkUnlimitedBudget.Checked = cfg.unlimitedSettlementBudget;
+                _chkZeroFusion.Checked = cfg.zeroFusionCoreDrain;
+                _chkPauseMenu.Checked = cfg.pauseOnMenu;
+                _txtSyndicateName.Text = cfg.syndicateName;
+                _numEconMult.Value = Math.Clamp((decimal)cfg.economyMultiplier, 1.0m, 10.0m);
+                _cmbGorePreset.SelectedItem = cfg.gorePreset;
+                _cmbAiDiff.SelectedItem = cfg.aiDifficulty;
+                _cmbSyndicateStyle.SelectedItem = cfg.syndicateStyle;
+                Log("Restored settings from backup.");
+            }
+            catch (Exception ex) { Log("Restore failed: " + ex.Message); }
+        }
+
+        private static void OpenFolder(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                    Process.Start(new ProcessStartInfo("explorer.exe", "\"" + path + "\"") { UseShellExecute = true });
+            }
+            catch { }
         }
 
         private Panel CreateCard(int x, int y, int w, int h) => new Panel

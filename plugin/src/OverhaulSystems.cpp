@@ -64,7 +64,6 @@ namespace FO4Overhaul
             g_cmdBatches.pop_front();
         }
 
-        // Write commands to a batch file in the Fallout 4 root directory and execute via `bat fo4uo_cmd`
         try
         {
             std::ofstream f("fo4uo_cmd.txt", std::ios::trunc);
@@ -73,7 +72,6 @@ namespace FO4Overhaul
         }
         catch (...) { return; }
 
-        // Open console (~), run `bat fo4uo_cmd`, close console (~)
         SendKey(VK_OEM_3, true);
         SendKey(VK_OEM_3, false);
         Sleep(25);
@@ -99,7 +97,7 @@ namespace FO4Overhaul
         if (c.gorePreset == "Extreme")
         {
             dismemberChance = 100;
-            bloodMult = 5.0f;
+            bloodMult = 6.0f;
             cmds.push_back("player.addperk 0004D88B"); // Bloody Mess Rank 1
             cmds.push_back("player.addperk 001D2451"); // Bloody Mess Rank 2
             cmds.push_back("player.addperk 001D2452"); // Bloody Mess Rank 3
@@ -107,7 +105,7 @@ namespace FO4Overhaul
         else if (c.gorePreset == "Brutal")
         {
             dismemberChance = 80;
-            bloodMult = 3.0f;
+            bloodMult = 3.5f;
             cmds.push_back("player.addperk 0004D88B");
         }
 
@@ -116,8 +114,8 @@ namespace FO4Overhaul
         if (c.extraBloodSplatter)
         {
             cmds.push_back("setgs fGoreBloodSplatterMult " + std::to_string(bloodMult));
-            cmds.push_back("setini \"iMaxDecalsPerFrame:Display\" 256");
-            cmds.push_back("setini \"fDecalLifetime:Display\" 120.0");
+            cmds.push_back("setini \"iMaxDecalsPerFrame:Display\" 512");
+            cmds.push_back("setini \"fDecalLifetime:Display\" 180.0");
         }
         if (c.npcBleedOut)
             cmds.push_back("setgs fBleedoutDefault 12.0");
@@ -152,13 +150,9 @@ namespace FO4Overhaul
                 cmds.push_back("setgs fWorkshopMaxDraws 9999999");
             }
             if (c.zeroFusionCoreDrain)
-            {
                 cmds.push_back("setgs fPowerArmorBatteryDrainRate 0.0");
-            }
             else
-            {
                 cmds.push_back("setgs fPowerArmorBatteryDrainRate 0.025");
-            }
 
             float mult = c.economyMultiplier;
             float sell = 0.25f * mult;
@@ -191,7 +185,6 @@ namespace FO4Overhaul
 
         if (addJetpack)
         {
-            // Give Jetpack mod item (T-45/T-51/T-60/X-01 jetpack OMOD/loose mod)
             cmds.push_back("player.additem 00183571 1"); // X-01 Jetpack
             cmds.push_back("player.additem 00183570 1"); // T-60 Jetpack
         }
@@ -200,6 +193,7 @@ namespace FO4Overhaul
             cmds.push_back("player.additem 00075FE4 10"); // Fusion Core
             cmds.push_back("player.additem 001EC66A 25"); // Aluminum Shipment
             cmds.push_back("player.additem 001EC66B 25"); // Adhesive Shipment
+            cmds.push_back("player.additem 001EC668 25"); // Copper Shipment
         }
         else if (addFusionCores)
         {
@@ -209,21 +203,29 @@ namespace FO4Overhaul
         QueueConsoleCommands(cmds);
     }
 
-    void SpawnRivalRaid(int factionIndex)
+    void SpawnRivalRaid(int factionIndex, int count)
     {
-        // 0=Raiders, 1=Gunners, 2=Super Mutants, 3=Synths, 4=Brotherhood
+        // 0=Raiders, 1=Gunners, 2=Super Mutants, 3=Synths, 4=Brotherhood, 5=Deathclaws
         const char* formIds[] = {
             "000347E2", // Raider Veteran
             "00059268", // Gunner Commander
             "000ED4FF", // Super Mutant Brute
             "0007072B", // Synth Strider
-            "00060553"  // BOS Knight
+            "00060553", // BOS Knight
+            "0001DB4C"  // Deathclaw
         };
-        if (factionIndex < 0 || factionIndex > 4) factionIndex = 0;
-        std::string fid = formIds[factionIndex];
-        QueueConsoleCommands({
-            "player.placeatme " + fid + " 4"
-        });
+        if (factionIndex < 0 || factionIndex > 5) factionIndex = 0;
+        if (count < 1) count = 1;
+        if (count > 20) count = 20;
+        QueueConsoleCommands({ "player.placeatme " + std::string(formIds[factionIndex]) + " " + std::to_string(count) });
+    }
+
+    const char* GetSyndicateRank(int claimedCount)
+    {
+        if (claimedCount >= 12) return "Apex Wasteland Cartel";
+        if (claimedCount >= 7) return "Commonwealth Warlords";
+        if (claimedCount >= 3) return "Rising Syndicate";
+        return "Street Crew";
     }
 
     void TickSyndicateTimers(float dt)
@@ -233,32 +235,33 @@ namespace FO4Overhaul
         if (!c.enableSyndicateModule || st.claimedSettlements.empty()) return;
 
         g_tributeTimer += dt;
-        if (g_tributeTimer >= 120.0f) // Every 2 minutes real time = 1 syndicate tribute cycle
+        if (g_tributeTimer >= 120.0f)
         {
             g_tributeTimer = 0.0f;
-            int caps = static_cast<int>(st.claimedSettlements.size()) * 150;
+            int caps = static_cast<int>(st.claimedSettlements.size()) * 175;
             int chems = static_cast<int>(st.claimedSettlements.size()) * 2;
             if (c.autoDepositTribute)
             {
                 QueueConsoleCommands({
                     "player.additem 0000000F " + std::to_string(caps),
-                    "player.additem 000366C5 " + std::to_string(chems) // Psycho
+                    "player.additem 000366C5 " + std::to_string(chems)
                 });
             }
             else
             {
                 st.stashCaps += caps;
                 st.stashChems += chems;
+                SaveState();
             }
         }
 
         if (c.randomFactionRaids)
         {
             g_raidTimer += dt;
-            if (g_raidTimer >= 300.0f) // Every 5 minutes
+            if (g_raidTimer >= 300.0f)
             {
                 g_raidTimer = 0.0f;
-                SpawnRivalRaid(rand() % 4);
+                SpawnRivalRaid(rand() % 5, 4);
             }
         }
     }
@@ -267,36 +270,73 @@ namespace FO4Overhaul
     {
         static const std::vector<GameItemEntry> catalog = {
             {"Caps", "0000000F", "Currency"},
+            {"Pre-War Money", "00059B02", "Currency"},
+            {"Bobby Pin", "0000000A", "Currency"},
             {"Stimpak", "00023736", "Chem"},
             {"RadAway", "00023742", "Chem"},
+            {"Rad-X", "00024057", "Chem"},
             {"Psycho", "000366C5", "Chem"},
             {"Jet", "000366C0", "Chem"},
             {"Buffout", "00033778", "Chem"},
+            {"Mentats", "0003377B", "Chem"},
+            {"Stealth Boy", "0004F4A6", "Chem"},
+            {"Nuka-Cola Quantum", "0004835F", "Chem"},
             {"Fusion Core", "00075FE4", "Ammo"},
             {"Mini Nuke", "000E6B2E", "Ammo"},
+            {"Missile", "000CABA3", "Ammo"},
             {".45 Round", "0001F66A", "Ammo"},
             {"5.56mm Round", "0001F278", "Ammo"},
             {".308 Round", "0001F66B", "Ammo"},
+            {".50 Caliber", "0001F279", "Ammo"},
+            {"10mm Round", "0001F276", "Ammo"},
+            {"Shotgun Shell", "0001F673", "Ammo"},
             {"Fusion Cell", "000C1897", "Ammo"},
             {"Plasma Cartridge", "0001DBB7", "Ammo"},
+            {"2mm Electromagnetic Cartridge", "0018ABDF", "Ammo"},
+            {"5mm Round", "0001F66C", "Ammo"},
             {"Fat Man", "000BD56F", "Weapon"},
             {"Gauss Rifle", "000D1EB0", "Weapon"},
             {"Combat Rifle", "000DF42E", "Weapon"},
-            {"Handmade / Assault Rifle", "0000463F", "Weapon"},
+            {"Assault Rifle", "0000463F", "Weapon"},
+            {"Combat Shotgun", "0014831C", "Weapon"},
+            {"Minigun", "0001F669", "Weapon"},
+            {"Gatling Laser", "000E27BC", "Weapon"},
+            {"Missile Launcher", "0003F6F8", "Weapon"},
+            {"Railway Rifle", "000FE268", "Weapon"},
+            {"Cryolator", "00171B2B", "Weapon"},
+            {"Broadsider", "000FD11B", "Weapon"},
             {"Alien Blaster", "000FF995", "Weapon"},
             {"Deliverer (10mm Silenced)", "000DC8E7", "Weapon"},
             {"Spray n' Pray (Explosive SMG)", "000E8D78", "Weapon"},
-            {"Overseer's Guardian", "000DF42E", "Weapon"},
             {"Super Sledge", "000FF964", "Weapon"},
+            {"Shishkebab", "000FA2FB", "Weapon"},
+            {"Heavy Combat Chest", "0011D3C3", "Armor"},
+            {"Heavy Combat Helmet", "0011D3C7", "Armor"},
             {"Shipment: Steel (100)", "001EC66E", "Junk"},
             {"Shipment: Wood (100)", "001EC66F", "Junk"},
+            {"Shipment: Concrete (100)", "001EC66C", "Junk"},
             {"Shipment: Copper (25)", "001EC668", "Junk"},
             {"Shipment: Aluminum (50)", "001EC66A", "Junk"},
             {"Shipment: Adhesive (25)", "001EC66B", "Junk"},
             {"Shipment: Nuclear Material (25)", "001EC671", "Junk"},
-            {"Shipment: Concrete (100)", "001EC66C", "Junk"}
+            {"Shipment: Screws (25)", "001EC665", "Junk"},
+            {"Shipment: Springs (25)", "001EC669", "Junk"},
+            {"Shipment: Circuitry (25)", "001EC66D", "Junk"}
         };
         return catalog;
+    }
+
+    const std::vector<LegendaryEntry>& GetLegendaryCatalog()
+    {
+        static const std::vector<LegendaryEntry> leg = {
+            {"Two-Shot (Shoots extra projectile)", "001CC2AD", "Weapon"},
+            {"Explosive (Bullets explode for +15 AoE)", "001E73BD", "Weapon"},
+            {"Wounding (25 bleed damage)", "001E7C20", "Weapon"},
+            {"Instigating (2x damage on full HP)", "001F04B8", "Weapon"},
+            {"Furious (Increased damage per hit)", "001EF481", "Weapon"},
+            {"Never Ending (Unlimited ammo cap)", "001CC2AC", "Weapon"}
+        };
+        return leg;
     }
 
     const std::vector<LocationEntry>& GetLocationCatalog()
@@ -304,19 +344,26 @@ namespace FO4Overhaul
         static const std::vector<LocationEntry> locs = {
             {"Sanctuary Hills", "SanctuaryExt"},
             {"Red Rocket Truck Stop", "RedRocketExt"},
+            {"Abernathy Farm", "AbernathyFarmExt"},
+            {"Concord", "ConcordExt"},
+            {"Lexington", "LexingtonExt"},
+            {"Starlight Drive-In", "StarlightDriveInExt"},
             {"Diamond City Market", "DiamondCityExt"},
             {"Goodneighbor", "GoodneighborExt"},
             {"The Castle", "TheCastleExt"},
-            {"Starlight Drive-In", "StarlightDriveInExt"},
             {"Bunker Hill", "BunkerHillExt"},
             {"Hangman's Alley", "HangmansAlleyExt"},
             {"Spectacle Island", "SpectacleIslandExt"},
             {"Vault 111", "Vault111Ext"},
+            {"Vault 81", "Vault81Ext"},
             {"The Prydwen (Boston Airport)", "BostonAirportExt"},
             {"The Institute", "InstituteConcourse"},
+            {"Railroad HQ", "RailroadHQ01"},
             {"Glowing Sea (Crater of Atom)", "CraterOfAtomExt"},
-            {"Concord", "ConcordExt"},
-            {"Lexington", "LexingtonExt"}
+            {"Quincy Ruins", "QuincyRuinsExt"},
+            {"Gunners Plaza", "GunnersPlazaExt"},
+            {"Corvega Assembly Plant", "CorvegaAssemblyPlantExt"},
+            {"Dunwich Borers", "DunwichBorersExt"}
         };
         return locs;
     }

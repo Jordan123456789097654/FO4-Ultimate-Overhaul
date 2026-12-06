@@ -32,10 +32,14 @@ namespace FO4Overhaul
 
     // UI state
     static bool g_godMode = false;
-    static bool g_infAmmo = false;
     static bool g_infCarry = false;
+    static bool g_noClip = false;
+    static bool g_freeCam = false;
     static bool g_freezeTime = false;
+    static float g_timeScale = 1.0f;
     static float g_speedMult = 100.0f;
+    static float g_jumpMult = 1.0f;
+    static int g_raidCount = 4;
     static char g_itemSearch[64] = "";
     static int g_itemCat = 0;
     static int g_itemQty = 1;
@@ -44,13 +48,41 @@ namespace FO4Overhaul
     static bool g_paMaxUpgrade = true;
     static bool g_paCores = true;
 
+    static void ApplyVaultStyle()
+    {
+        ImGuiStyle& st = ImGui::GetStyle();
+        st.WindowRounding = 8.0f;
+        st.ChildRounding = 6.0f;
+        st.FrameRounding = 4.0f;
+        st.GrabRounding = 4.0f;
+        st.TabRounding = 4.0f;
+        st.WindowPadding = ImVec2(14, 12);
+        st.FramePadding = ImVec2(10, 5);
+        st.ItemSpacing = ImVec2(8, 7);
+
+        ImVec4* c = st.Colors;
+        c[ImGuiCol_WindowBg] = ImVec4(0.07f, 0.09f, 0.12f, 0.96f);
+        c[ImGuiCol_ChildBg] = ImVec4(0.10f, 0.12f, 0.16f, 0.90f);
+        c[ImGuiCol_TitleBg] = ImVec4(0.09f, 0.14f, 0.20f, 1.00f);
+        c[ImGuiCol_TitleBgActive] = ImVec4(0.11f, 0.22f, 0.34f, 1.00f);
+        c[ImGuiCol_Button] = ImVec4(0.16f, 0.27f, 0.38f, 1.00f);
+        c[ImGuiCol_ButtonHovered] = ImVec4(0.22f, 0.42f, 0.58f, 1.00f);
+        c[ImGuiCol_ButtonActive] = ImVec4(0.14f, 0.55f, 0.72f, 1.00f);
+        c[ImGuiCol_Tab] = ImVec4(0.12f, 0.18f, 0.26f, 1.00f);
+        c[ImGuiCol_TabHovered] = ImVec4(0.22f, 0.42f, 0.58f, 1.00f);
+        c[ImGuiCol_TabActive] = ImVec4(0.18f, 0.48f, 0.65f, 1.00f);
+        c[ImGuiCol_CheckMark] = ImVec4(0.22f, 0.85f, 0.48f, 1.00f);
+        c[ImGuiCol_SliderGrab] = ImVec4(0.22f, 0.74f, 0.96f, 1.00f);
+        c[ImGuiCol_Header] = ImVec4(0.16f, 0.32f, 0.46f, 1.00f);
+    }
+
     static void SetMenuOpen(bool open)
     {
         if (g_menuOpen == open) return;
         g_menuOpen = open;
         if (GetConfig().pauseOnMenu)
         {
-            QueueConsoleCommands({ open ? "sgtm 0.0001" : "sgtm 1.0" });
+            QueueConsoleCommands({ open ? "sgtm 0.0001" : ("sgtm " + std::to_string(g_freezeTime ? 0.0001f : g_timeScale)) });
         }
     }
 
@@ -90,30 +122,31 @@ namespace FO4Overhaul
         ImGui::SetNextWindowPos(vp->Pos, ImGuiCond_Always);
         ImGui::SetNextWindowSize(vp->Size, ImGuiCond_Always);
 
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.04f, 0.02f, 0.02f, 0.94f));
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.04f, 0.02f, 0.02f, 0.95f));
         if (ImGui::Begin("##ViewerDiscretion", nullptr,
             ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize))
         {
             float cx = vp->Size.x * 0.5f;
             float cy = vp->Size.y * 0.5f;
 
-            ImGui::SetCursorPos(ImVec2(cx - 260, cy - 120));
-            ImGui::BeginChild("##DiscretionBox", ImVec2(520, 240), true);
+            ImGui::SetCursorPos(ImVec2(cx - 280, cy - 135));
+            ImGui::BeginChild("##DiscretionBox", ImVec2(560, 270), true);
 
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.95f, 0.25f, 0.25f, 1.0f));
-            ImGui::TextWrapped("VIEWER DISCRETION ADVISED");
+            ImGui::TextWrapped("VIEWER DISCRETION ADVISED — EXTREME GORE & VIOLENCE");
             ImGui::PopStyleColor();
             ImGui::Separator();
             ImGui::Spacing();
             ImGui::TextWrapped(
-                "FO4 Ultimate Overhaul enables EXTREME GORE, dismemberment, blood pools, "
-                "and brutal combat effects by default.\n\n"
-                "You can adjust or disable gore anytime inside the F5 Mod Hub."
+                "FO4 Ultimate Overhaul enables EXTREME GORE, high-chance dismemberment, "
+                "extra blood splatter & pools, Bloody Mess gibs, and lethal AI combat by default.\n\n"
+                "Press F5 anytime in-game to open the Ultimate Overhaul Hub, adjust gore/AI difficulty, "
+                "command your squad, manage your Wasteland Syndicate, or spawn items & Power Armor."
             );
             ImGui::Spacing();
             ImGui::Spacing();
 
-            if (ImGui::Button("I Understand / Continue", ImVec2(-1, 44)))
+            if (ImGui::Button("I Understand / Continue", ImVec2(-1, 46)))
             {
                 g_viewerDiscretionPending = false;
                 if (!g_initialApplied)
@@ -133,32 +166,55 @@ namespace FO4Overhaul
     {
         if (ImGui::Checkbox("God Mode (Inf Health & AP)", &g_godMode))
             QueueConsoleCommands({ "tgm" });
-
-        if (ImGui::Checkbox("Infinite Carry Weight (99,999)", &g_infCarry))
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Inf Carry Weight", &g_infCarry))
             QueueConsoleCommands({ g_infCarry ? "player.setav carryweight 99999" : "player.setav carryweight 250" });
 
-        if (ImGui::Checkbox("Freeze Time", &g_freezeTime))
-            QueueConsoleCommands({ g_freezeTime ? "sgtm 0.0001" : "sgtm 1.0" });
-
-        if (ImGui::SliderFloat("Player Speed (%)", &g_speedMult, 100.0f, 500.0f, "%.0f%%"))
-            QueueConsoleCommands({ "player.setav speedmult " + std::to_string(static_cast<int>(g_speedMult)) });
-
-        ImGui::Separator();
-        if (ImGui::Button("Skip Cutscene / Restore Controls", ImVec2(240, 30)))
-            QueueConsoleCommands({ "EnablePlayerControls", "cam" });
+        if (ImGui::Checkbox("NoClip / Ghost (tcl)", &g_noClip))
+            QueueConsoleCommands({ "tcl" });
         ImGui::SameLine();
-        if (ImGui::Button("Clear All Bounties", ImVec2(200, 30)))
+        if (ImGui::Checkbox("Free Camera (tfc)", &g_freeCam))
+            QueueConsoleCommands({ "tfc" });
+
+        if (ImGui::Button("Full Heal + Cure Rads & Addictions", ImVec2(280, 28)))
+            QueueConsoleCommands({ "player.resethealth", "player.setav rads 0", "player.cureall" });
+        ImGui::SameLine();
+        if (ImGui::Button("Clear All Bounties", ImVec2(180, 28)))
             QueueConsoleCommands({ "player.paycrimegold 0 0" });
 
-        if (ImGui::Button("Unlock All Map Markers", ImVec2(240, 30)))
-            QueueConsoleCommands({ "tmm 1" });
-        ImGui::SameLine();
-        if (ImGui::Button("Skip +4 Hours", ImVec2(200, 30)))
-            QueueConsoleCommands({ "set gamehour to gamehour + 4" });
+        ImGui::Separator();
+        if (ImGui::SliderFloat("Move Speed (%)", &g_speedMult, 100.0f, 500.0f, "%.0f%%"))
+            QueueConsoleCommands({ "player.setav speedmult " + std::to_string(static_cast<int>(g_speedMult)) });
+        if (ImGui::SliderFloat("Jump Height", &g_jumpMult, 1.0f, 5.0f, "%.1fx"))
+            QueueConsoleCommands({ "setgs fJumpHeightMin " + std::to_string(76.0f * g_jumpMult) });
 
         ImGui::Separator();
-        ImGui::Text("Weather Control:");
-        if (ImGui::Button("Clear Skies")) QueueConsoleCommands({ "fw 0000015E" });
+        if (ImGui::Checkbox("Freeze World Time", &g_freezeTime))
+            QueueConsoleCommands({ g_freezeTime ? "sgtm 0.0001" : ("sgtm " + std::to_string(g_timeScale)) });
+        if (ImGui::SliderFloat("Time Speed", &g_timeScale, 0.1f, 5.0f, "%.1fx"))
+        {
+            if (!g_freezeTime && !GetConfig().pauseOnMenu)
+                QueueConsoleCommands({ "sgtm " + std::to_string(g_timeScale) });
+        }
+
+        if (ImGui::Button("Dawn (06:00)")) QueueConsoleCommands({ "set gamehour to 6" });
+        ImGui::SameLine();
+        if (ImGui::Button("Noon (12:00)")) QueueConsoleCommands({ "set gamehour to 12" });
+        ImGui::SameLine();
+        if (ImGui::Button("Dusk (18:00)")) QueueConsoleCommands({ "set gamehour to 18" });
+        ImGui::SameLine();
+        if (ImGui::Button("Midnight (00:00)")) QueueConsoleCommands({ "set gamehour to 0" });
+
+        ImGui::Separator();
+        if (ImGui::Button("Skip Cutscene / Restore Controls", ImVec2(240, 28)))
+            QueueConsoleCommands({ "EnablePlayerControls", "cam" });
+        ImGui::SameLine();
+        if (ImGui::Button("Unlock All Map Markers", ImVec2(220, 28)))
+            QueueConsoleCommands({ "tmm 1" });
+
+        ImGui::Text("Weather:");
+        ImGui::SameLine();
+        if (ImGui::Button("Clear")) QueueConsoleCommands({ "fw 0000015E" });
         ImGui::SameLine();
         if (ImGui::Button("Radstorm")) QueueConsoleCommands({ "fw 001C3D5E" });
         ImGui::SameLine();
@@ -199,14 +255,16 @@ namespace FO4Overhaul
     {
         auto& c = GetConfig();
         auto& st = GetSyndicateState();
-        ImGui::Text("Squad Size: %d / %d", st.squadCount, c.maxSquadSize);
-        ImGui::Checkbox("Squad Members Essential (Invincible)", &c.squadEssential);
+        ImGui::Text("Active Squad: %d / %d", st.squadCount, c.maxSquadSize);
+        if (ImGui::Checkbox("Squad Essential (Invincible)", &c.squadEssential))
+            SaveConfig();
 
-        if (ImGui::Button("Recruit Crosshair NPC", ImVec2(220, 32)))
+        if (ImGui::Button("Recruit Crosshair NPC", ImVec2(220, 30)))
         {
             if (st.squadCount < c.maxSquadSize)
             {
                 st.squadCount++;
+                SaveState();
                 QueueConsoleCommands({
                     "SetPlayerTeammate 1",
                     c.squadEssential ? "SetEssential 1" : "SetEssential 0"
@@ -214,26 +272,31 @@ namespace FO4Overhaul
             }
         }
         ImGui::SameLine();
-        if (ImGui::Button("Spawn Mercenary Ally", ImVec2(220, 32)))
+        if (ImGui::Button("Spawn Mercenary Ally", ImVec2(220, 30)))
         {
             if (st.squadCount < c.maxSquadSize)
             {
                 st.squadCount++;
+                SaveState();
                 QueueConsoleCommands({ "player.placeatme 0003F2BA 1" });
             }
         }
 
         ImGui::Separator();
-        ImGui::Text("Squad Commands:");
+        ImGui::Text("Squad Orders:");
         if (ImGui::Button("Follow Me", ImVec2(140, 28))) QueueConsoleCommands({ "SetPlayerTeammate 1" });
         ImGui::SameLine();
         if (ImGui::Button("Hold Position", ImVec2(140, 28))) QueueConsoleCommands({ "SetActorValue WaitingForPlayer 1" });
         ImGui::SameLine();
         if (ImGui::Button("Attack / Charge", ImVec2(140, 28))) QueueConsoleCommands({ "SetActorValue Aggression 2" });
 
-        if (ImGui::Button("Dismiss Selected NPC", ImVec2(220, 28)))
+        if (ImGui::Button("Supply Squad (Stimpaks + Ammo)", ImVec2(240, 28)))
+            QueueConsoleCommands({ "additem 00023736 5", "additem 0001F66A 100" });
+        ImGui::SameLine();
+        if (ImGui::Button("Dismiss Selected NPC", ImVec2(200, 28)))
         {
             if (st.squadCount > 0) st.squadCount--;
+            SaveState();
             QueueConsoleCommands({ "SetPlayerTeammate 0" });
         }
     }
@@ -253,17 +316,19 @@ namespace FO4Overhaul
         if (ImGui::Combo("Faction Style", &sIdx, styles, 3))
             c.syndicateStyle = styles[sIdx];
 
-        ImGui::Checkbox("Auto-Deposit Daily Tribute", &c.autoDepositTribute);
-        ImGui::Checkbox("Random Rival Faction Raids", &c.randomFactionRaids);
-        ImGui::Checkbox("Rivals Can Recapture Settlements", &c.rivalsRecaptureSettlements);
-
-        ImGui::Separator();
-        ImGui::Text("Claimed Settlements: %zu | Stash: %d Caps, %d Chems",
+        ImGui::Text("Syndicate Rank: %s | Claimed: %zu/15 | Stash: %d Caps, %d Chems",
+            GetSyndicateRank(static_cast<int>(st.claimedSettlements.size())),
             st.claimedSettlements.size(), st.stashCaps, st.stashChems);
+
+        ImGui::Checkbox("Auto-Deposit Tribute", &c.autoDepositTribute);
+        ImGui::SameLine();
+        ImGui::Checkbox("Random Raids", &c.randomFactionRaids);
+        ImGui::SameLine();
+        ImGui::Checkbox("Rival Recaptures", &c.rivalsRecaptureSettlements);
 
         if (!c.autoDepositTribute && st.stashCaps > 0)
         {
-            if (ImGui::Button("Collect Syndicate Stash", ImVec2(-1, 30)))
+            if (ImGui::Button("Collect Syndicate Stash", ImVec2(-1, 28)))
             {
                 QueueConsoleCommands({
                     "player.additem 0000000F " + std::to_string(st.stashCaps),
@@ -271,42 +336,46 @@ namespace FO4Overhaul
                 });
                 st.stashCaps = 0;
                 st.stashChems = 0;
+                SaveState();
             }
         }
 
-        ImGui::BeginChild("##ClaimList", ImVec2(0, 120), true);
+        ImGui::BeginChild("##ClaimList", ImVec2(0, 110), true);
         for (const char* sName : GetSettlementNames())
         {
             auto it = std::find(st.claimedSettlements.begin(), st.claimedSettlements.end(), std::string(sName));
             bool claimed = (it != st.claimedSettlements.end());
-            if (ImGui::Button((claimed ? "[CLAIMED] " : "Claim: ") + std::string(sName)))
+            if (ImGui::Button(((claimed ? "[CLAIMED] " : "Claim: ") + std::string(sName)).c_str()))
             {
                 if (claimed) st.claimedSettlements.erase(it);
                 else st.claimedSettlements.push_back(sName);
+                SaveState();
             }
         }
         ImGui::EndChild();
 
         ImGui::Separator();
-        ImGui::Text("Trigger Rival Faction Raid:");
-        if (ImGui::Button("Raiders")) SpawnRivalRaid(0);
+        ImGui::SliderInt("Raid Wave Size", &g_raidCount, 1, 15);
+        if (ImGui::Button("Raiders")) SpawnRivalRaid(0, g_raidCount);
         ImGui::SameLine();
-        if (ImGui::Button("Gunners")) SpawnRivalRaid(1);
+        if (ImGui::Button("Gunners")) SpawnRivalRaid(1, g_raidCount);
         ImGui::SameLine();
-        if (ImGui::Button("Super Mutants")) SpawnRivalRaid(2);
+        if (ImGui::Button("Super Mutants")) SpawnRivalRaid(2, g_raidCount);
         ImGui::SameLine();
-        if (ImGui::Button("Synths")) SpawnRivalRaid(3);
+        if (ImGui::Button("Synths")) SpawnRivalRaid(3, g_raidCount);
         ImGui::SameLine();
-        if (ImGui::Button("BOS")) SpawnRivalRaid(4);
+        if (ImGui::Button("BOS")) SpawnRivalRaid(4, g_raidCount);
+        ImGui::SameLine();
+        if (ImGui::Button("Deathclaws")) SpawnRivalRaid(5, g_raidCount);
 
         ImGui::Separator();
         ImGui::Text("Black Market Contracts:");
-        if (ImGui::Button("Smuggling Run (+500 Caps)"))
+        if (ImGui::Button("Smuggling Run (+500 Caps + Jet)"))
             QueueConsoleCommands({ "player.additem 0000000F 500", "player.additem 000366C0 5" });
         ImGui::SameLine();
-        if (ImGui::Button("Bounty Hunt (+800 Caps)"))
+        if (ImGui::Button("Bounty Hunt (+800 Caps + Ambush)"))
         {
-            SpawnRivalRaid(1);
+            SpawnRivalRaid(1, 3);
             QueueConsoleCommands({ "player.additem 0000000F 800" });
         }
         ImGui::SameLine();
@@ -328,52 +397,54 @@ namespace FO4Overhaul
         }
 
         ImGui::Separator();
-        if (ImGui::Button("Give All Building Shipments (+500 Materials)", ImVec2(-1, 32)))
+        if (ImGui::Button("Give All Building Shipments (+500 Each Material)", ImVec2(-1, 32)))
         {
             QueueConsoleCommands({
-                "player.additem 001EC66E 5", // Steel
-                "player.additem 001EC66F 5", // Wood
-                "player.additem 001EC66C 5", // Concrete
-                "player.additem 001EC668 5", // Copper
-                "player.additem 001EC66A 5", // Aluminum
-                "player.additem 001EC66B 5"  // Adhesive
+                "player.additem 001EC66E 5",
+                "player.additem 001EC66F 5",
+                "player.additem 001EC66C 5",
+                "player.additem 001EC668 5",
+                "player.additem 001EC66A 5",
+                "player.additem 001EC66B 5",
+                "player.additem 001EC665 5",
+                "player.additem 001EC669 5",
+                "player.additem 001EC66D 5"
             });
         }
     }
 
     static void DrawItemsPowerArmorTab()
     {
-        ImGui::Text("Caps & Currency:");
-        if (ImGui::Button("+1,000 Caps")) GiveItemById("0000000F", 1000);
+        ImGui::Text("Caps:");
         ImGui::SameLine();
-        if (ImGui::Button("+10,000 Caps")) GiveItemById("0000000F", 10000);
+        if (ImGui::Button("+1K")) GiveItemById("0000000F", 1000);
         ImGui::SameLine();
-        if (ImGui::Button("+100,000 Caps")) GiveItemById("0000000F", 100000);
+        if (ImGui::Button("+10K")) GiveItemById("0000000F", 10000);
         ImGui::SameLine();
-        if (ImGui::Button("Inf Caps (999,999)")) GiveItemById("0000000F", 999999);
+        if (ImGui::Button("+100K")) GiveItemById("0000000F", 100000);
+        ImGui::SameLine();
+        if (ImGui::Button("Inf Caps (999K)")) GiveItemById("0000000F", 999999);
 
         ImGui::Separator();
         ImGui::Text("Power Armor Spawner:");
-        const auto& pas = GetPowerArmorCatalog();
         const char* paNames[] = { "T-45", "T-51", "T-60", "X-01", "Raider" };
-        ImGui::Combo("Armor Model", &g_paIndex, paNames, 5);
+        ImGui::Combo("Model", &g_paIndex, paNames, 5);
         ImGui::Checkbox("Jetpack", &g_paJetpack);
         ImGui::SameLine();
-        ImGui::Checkbox("Max Upgrade Materials", &g_paMaxUpgrade);
+        ImGui::Checkbox("Max Upgrade Mats", &g_paMaxUpgrade);
         ImGui::SameLine();
         ImGui::Checkbox("5x Fusion Cores", &g_paCores);
-
-        if (ImGui::Button("Spawn Power Armor Set & Frame", ImVec2(-1, 32)))
+        if (ImGui::Button("Spawn Power Armor Set & Frame", ImVec2(-1, 30)))
             SpawnPowerArmorSet(g_paIndex, g_paJetpack, g_paMaxUpgrade, g_paCores);
 
         ImGui::Separator();
-        ImGui::Text("Item Spawner:");
-        ImGui::InputText("Search Item", g_itemSearch, sizeof(g_itemSearch));
-        const char* cats[] = { "All", "Weapon", "Ammo", "Chem", "Junk" };
-        ImGui::Combo("Category", &g_itemCat, cats, 5);
-        ImGui::SliderInt("Quantity", &g_itemQty, 1, 100);
+        ImGui::Text("Item Spawner (Search & Categories):");
+        ImGui::InputText("Search", g_itemSearch, sizeof(g_itemSearch));
+        const char* cats[] = { "All", "Weapon", "Armor", "Ammo", "Chem", "Junk" };
+        ImGui::Combo("Category", &g_itemCat, cats, 6);
+        ImGui::SliderInt("Qty", &g_itemQty, 1, 100);
 
-        ImGui::BeginChild("##ItemList", ImVec2(0, 150), true);
+        ImGui::BeginChild("##ItemList", ImVec2(0, 120), true);
         for (const auto& item : GetItemCatalog())
         {
             if (g_itemCat != 0 && std::string(item.category) != cats[g_itemCat]) continue;
@@ -385,26 +456,206 @@ namespace FO4Overhaul
                 std::transform(q.begin(), q.end(), q.begin(), ::tolower);
                 if (n.find(q) == std::string::npos) continue;
             }
-
             if (ImGui::Button(("+" + std::to_string(g_itemQty) + " " + item.name).c_str()))
                 GiveItemById(item.formId, g_itemQty);
         }
         ImGui::EndChild();
+
+        ImGui::Separator();
+        ImGui::Text("Spawn Legendary Mod (Attach at Workbench):");
+        for (const auto& leg : GetLegendaryCatalog())
+        {
+            if (ImGui::Button(leg.name))
+                GiveItemById(leg.omodId, 1);
+        }
     }
 
     static void DrawFastTravelTab()
     {
-        ImGui::Text("Fast Travel / Teleport (coc):");
-        ImGui::BeginChild("##LocList", ImVec2(0, 320), true);
+        ImGui::Text("Commonwealth Fast Travel (coc):");
+        ImGui::BeginChild("##LocList", ImVec2(0, 340), true);
         for (const auto& loc : GetLocationCatalog())
         {
-            if (ImGui::Button(loc.name, ImVec2(-1, 28)))
+            if (ImGui::Button(loc.name, ImVec2(-1, 26)))
             {
                 SetMenuOpen(false);
                 QueueConsoleCommands({ "coc " + std::string(loc.cellId) });
             }
         }
         ImGui::EndChild();
+    }
+
+    // ------------------------------------------------------------------ Character
+    static int g_special[7] = { 10, 10, 10, 10, 10, 10, 10 };
+    static int g_level = 100;
+    static int g_xpAmount = 5000;
+    static bool g_infAmmoMode = false;
+    static bool g_oneHitKill = false;
+    static bool g_noFallDamage = false;
+    static bool g_stealthAlways = false;
+
+    static void DrawCharacterTab()
+    {
+        const char* names[7] = { "Strength", "Perception", "Endurance", "Charisma", "Intelligence", "Agility", "Luck" };
+        const char* ids[7] = { "strength", "perception", "endurance", "charisma", "intelligence", "agility", "luck" };
+
+        ImGui::Text("S.P.E.C.I.A.L.");
+        for (int i = 0; i < 7; ++i)
+        {
+            if (ImGui::SliderInt(names[i], &g_special[i], 1, 100))
+                QueueConsoleCommands({ std::string("player.setav ") + ids[i] + " " + std::to_string(g_special[i]) });
+        }
+        if (ImGui::Button("Max All SPECIAL (100)", ImVec2(220, 28)))
+        {
+            std::vector<std::string> cmds;
+            for (int i = 0; i < 7; ++i) { g_special[i] = 100; cmds.push_back(std::string("player.setav ") + ids[i] + " 100"); }
+            QueueConsoleCommands(cmds);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reset SPECIAL (5)", ImVec2(180, 28)))
+        {
+            std::vector<std::string> cmds;
+            for (int i = 0; i < 7; ++i) { g_special[i] = 5; cmds.push_back(std::string("player.setav ") + ids[i] + " 5"); }
+            QueueConsoleCommands(cmds);
+        }
+
+        ImGui::Separator();
+        ImGui::SliderInt("Level", &g_level, 1, 275);
+        ImGui::SameLine();
+        if (ImGui::Button("Set Level")) QueueConsoleCommands({ "player.setlevel " + std::to_string(g_level) });
+        ImGui::SliderInt("XP", &g_xpAmount, 100, 1000000);
+        ImGui::SameLine();
+        if (ImGui::Button("Add XP")) QueueConsoleCommands({ "player.modav experience " + std::to_string(g_xpAmount) });
+        if (ImGui::Button("+10 Perk Points (Unlock Perks)", ImVec2(260, 28)))
+            QueueConsoleCommands({ "player.modav perkpoints 10" });
+
+        ImGui::Separator();
+        ImGui::Text("Combat Perks & Modifiers:");
+        if (ImGui::Checkbox("Infinite Ammo (Ammo Regen)", &g_infAmmoMode))
+            QueueConsoleCommands({ "player.setav ammogenerated 1" });
+        ImGui::SameLine();
+        if (ImGui::Checkbox("One-Hit Kill", &g_oneHitKill))
+            QueueConsoleCommands({ "player.setav unarmeddamage " + std::string(g_oneHitKill ? "9999" : "0") });
+        if (ImGui::Checkbox("No Fall Damage", &g_noFallDamage))
+            QueueConsoleCommands({ std::string("setgs fJumpFallHeightMin ") + (g_noFallDamage ? "99999" : "600") });
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Always Stealth Boy", &g_stealthAlways))
+            QueueConsoleCommands({ "player.setav invisibility " + std::string(g_stealthAlways ? "1" : "0") });
+
+        ImGui::Separator();
+        ImGui::Text("Quick Perks:");
+        if (ImGui::Button("Bloody Mess")) QueueConsoleCommands({ "player.addperk 0004D88B" });
+        ImGui::SameLine();
+        if (ImGui::Button("Gun Nut")) QueueConsoleCommands({ "player.addperk 0006BA5E" });
+        ImGui::SameLine();
+        if (ImGui::Button("Science!")) QueueConsoleCommands({ "player.addperk 0006BA5F" });
+        ImGui::SameLine();
+        if (ImGui::Button("Local Leader")) QueueConsoleCommands({ "player.addperk 000A6A3F" });
+        ImGui::SameLine();
+        if (ImGui::Button("Lone Wanderer")) QueueConsoleCommands({ "player.addperk 000A6A40" });
+    }
+
+    // ------------------------------------------------------------------ Spawner / Combat Tools
+    struct SpawnEntry { const char* name; const char* formId; };
+    static const SpawnEntry kCreatures[] = {
+        {"Deathclaw", "0001DB4C"}, {"Mirelurk Queen", "0003BA1F"}, {"Behemoth", "000AE01A"},
+        {"Sentry Bot", "000EB3B8"}, {"Assaultron", "000EB3B6"}, {"Mr. Handy", "000EB3B3"},
+        {"Radscorpion", "000FDD60"}, {"Bloatfly Swarm", "000BC52F"}, {"Feral Ghoul Reaver", "000FE5D3"},
+        {"Super Mutant Overlord", "000ED4FB"}, {"Gunner Commander", "00059268"}, {"Raider Boss", "000347E2"}
+    };
+    static const SpawnEntry kCompanions[] = {
+        {"Dogmeat", "0001D162"}, {"Codsworth", "0001CA7D"}, {"Nick Valentine", "00002F1E"},
+        {"Piper", "00002F1F"}, {"Preston Garvey", "000A8A4"}, {"Cait", "00027686"}, {"Curie", "00027686"}
+    };
+    static int g_spawnCount = 1;
+
+    static void DrawSpawnerCombatTab()
+    {
+        ImGui::SliderInt("Spawn Count", &g_spawnCount, 1, 20);
+
+        ImGui::Text("Enemies & Creatures:");
+        int col = 0;
+        for (const auto& e : kCreatures)
+        {
+            if (ImGui::Button(e.name, ImVec2(160, 26)))
+                QueueConsoleCommands({ "player.placeatme " + std::string(e.formId) + " " + std::to_string(g_spawnCount) });
+            if (++col % 4 != 0) ImGui::SameLine();
+        }
+        ImGui::NewLine();
+
+        ImGui::Separator();
+        ImGui::Text("Companions:");
+        col = 0;
+        for (const auto& e : kCompanions)
+        {
+            if (ImGui::Button(e.name, ImVec2(160, 26)))
+                QueueConsoleCommands({ "player.placeatme " + std::string(e.formId) + " 1" });
+            if (++col % 4 != 0) ImGui::SameLine();
+        }
+        ImGui::NewLine();
+
+        ImGui::Separator();
+        ImGui::Text("Battlefield Tools:");
+        if (ImGui::Button("Kill All Hostiles", ImVec2(180, 30))) QueueConsoleCommands({ "killall" });
+        ImGui::SameLine();
+        if (ImGui::Button("Resurrect Crosshair", ImVec2(180, 30))) QueueConsoleCommands({ "resurrect" });
+        ImGui::SameLine();
+        if (ImGui::Button("Disable Crosshair NPC", ImVec2(180, 30))) QueueConsoleCommands({ "disable" });
+        if (ImGui::Button("Pacify All Nearby", ImVec2(180, 30))) QueueConsoleCommands({ "setav aggression 0" });
+        ImGui::SameLine();
+        if (ImGui::Button("Unlock Crosshair Door", ImVec2(180, 30))) QueueConsoleCommands({ "unlock" });
+        ImGui::SameLine();
+        if (ImGui::Button("Toggle Combat AI (tai)", ImVec2(180, 30))) QueueConsoleCommands({ "tai" });
+        if (ImGui::Button("Gore Blast: Explode Crosshair", ImVec2(250, 30))) QueueConsoleCommands({ "placeatme 0007F3BC" });
+        ImGui::SameLine();
+        if (ImGui::Button("Toggle Collision (tcl)", ImVec2(180, 30))) QueueConsoleCommands({ "tcl" });
+    }
+
+    // ------------------------------------------------------------------ Gear Loadouts
+    static void DrawLoadoutsTab()
+    {
+        ImGui::Text("One-click Loadouts (adds gear + ammo):");
+        if (ImGui::Button("Wasteland Warlord (Gauss + Minigun + Heavy Combat)", ImVec2(-1, 34)))
+            QueueConsoleCommands({ "player.additem 000D1EB0 1", "player.additem 0018ABDF 500", "player.additem 0001F669 1",
+                                   "player.additem 0001F66C 2000", "player.additem 0011D3C3 1", "player.additem 0011D3C7 1" });
+        if (ImGui::Button("Demolition Expert (Fat Man + Missiles + Mini Nukes)", ImVec2(-1, 34)))
+            QueueConsoleCommands({ "player.additem 000BD56F 1", "player.additem 000E6B2E 50", "player.additem 0003F6F8 1", "player.additem 000CABA3 50" });
+        if (ImGui::Button("Silent Assassin (Deliverer + Stealth Boys + Shishkebab)", ImVec2(-1, 34)))
+            QueueConsoleCommands({ "player.additem 000DC8E7 1", "player.additem 0001F276 500", "player.additem 0004F4A6 10", "player.additem 000FA2FB 1" });
+        if (ImGui::Button("Chem Dealer Stash (all chems x25)", ImVec2(-1, 34)))
+            QueueConsoleCommands({ "player.additem 00023736 25", "player.additem 00023742 25", "player.additem 000366C5 25",
+                                   "player.additem 000366C0 25", "player.additem 00033778 25", "player.additem 0003377B 25" });
+        if (ImGui::Button("Starter Survival Kit (Stimpaks, RadAway, Ammo, Caps)", ImVec2(-1, 34)))
+            QueueConsoleCommands({ "player.additem 00023736 20", "player.additem 00023742 10", "player.additem 0001F66A 300", "player.additem 0000000F 2000" });
+        ImGui::Separator();
+        if (ImGui::Button("Wipe Player Inventory (Danger)", ImVec2(-1, 30)))
+            QueueConsoleCommands({ "player.removeallitems" });
+    }
+
+    // ------------------------------------------------------------------ Settings / Hotkeys / About
+    static void DrawSettingsTab()
+    {
+        auto& c = GetConfig();
+        ImGui::Checkbox("Pause game while this menu is open", &c.pauseOnMenu);
+        ImGui::Checkbox("Show Viewer Discretion warning on startup", &c.showViewerDiscretion);
+        ImGui::Separator();
+        ImGui::Text("Enable / Disable Modules:");
+        ImGui::Checkbox("Gore & Combat Overhaul", &c.enableGoreModule);
+        ImGui::Checkbox("Squad & Companion Commander", &c.enableSquadModule);
+        ImGui::Checkbox("Wasteland Syndicate Empire", &c.enableSyndicateModule);
+        ImGui::Checkbox("Settlements & Economy", &c.enableSettlementModule);
+        ImGui::Checkbox("Cheats, Items & Power Armor", &c.enableCheatsModule);
+        ImGui::Separator();
+        if (ImGui::Button("Save Settings Now", ImVec2(200, 30))) { SaveConfig(); SaveState(); }
+        ImGui::SameLine();
+        if (ImGui::Button("Re-Apply All Overhauls", ImVec2(200, 30)))
+        {
+            ApplyGoreAndCombatSettings();
+            ApplyEconomyAndSettlementSettings();
+        }
+        ImGui::Separator();
+        ImGui::TextDisabled("FO4 Ultimate Overhaul v1.1.0 by Jordan — F5 toggles this hub.");
+        ImGui::TextDisabled("Config: Data\\F4SE\\Plugins\\FO4UltimateOverhaul.json");
     }
 
     static HRESULT __stdcall HookedPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags)
@@ -429,7 +680,7 @@ namespace FO4Overhaul
 
                 IMGUI_CHECKVERSION();
                 ImGui::CreateContext();
-                ImGui::StyleColorsDark();
+                ApplyVaultStyle();
                 ImGui_ImplWin32_Init(g_hwnd);
                 ImGui_ImplDX11_Init(g_device, g_context);
 
@@ -462,18 +713,32 @@ namespace FO4Overhaul
                 }
                 else if (g_menuOpen)
                 {
-                    ImGui::SetNextWindowSize(ImVec2(660, 520), ImGuiCond_FirstUseEver);
+                    ImGui::SetNextWindowSize(ImVec2(700, 560), ImGuiCond_FirstUseEver);
                     if (ImGui::Begin("FO4 ULTIMATE OVERHAUL (F5)", &g_menuOpen))
                     {
+                        const auto& c = GetConfig();
+                        const auto& st = GetSyndicateState();
+                        ImGui::TextColored(ImVec4(0.22f, 0.74f, 0.96f, 1.0f),
+                            "%s | %s | Squad: %d/%d | Gore: %s | AI: %s",
+                            c.syndicateName.c_str(),
+                            GetSyndicateRank(static_cast<int>(st.claimedSettlements.size())),
+                            st.squadCount, c.maxSquadSize,
+                            c.gorePreset.c_str(), c.aiDifficulty.c_str());
+                        ImGui::Separator();
+
                         if (ImGui::BeginTabBar("##MainTabs"))
                         {
                             if (ImGui::BeginTabItem("Player & Cheats")) { DrawPlayerCheatsTab(); ImGui::EndTabItem(); }
+                            if (ImGui::BeginTabItem("Character")) { DrawCharacterTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Gore & AI")) { DrawGoreCombatTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Squad")) { DrawSquadTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Syndicate")) { DrawSyndicateTab(); ImGui::EndTabItem(); }
+                            if (ImGui::BeginTabItem("Spawner")) { DrawSpawnerCombatTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Settlements")) { DrawSettlementsEconomyTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Items & PA")) { DrawItemsPowerArmorTab(); ImGui::EndTabItem(); }
+                            if (ImGui::BeginTabItem("Loadouts")) { DrawLoadoutsTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Fast Travel")) { DrawFastTravelTab(); ImGui::EndTabItem(); }
+                            if (ImGui::BeginTabItem("Settings")) { DrawSettingsTab(); ImGui::EndTabItem(); }
                             ImGui::EndTabBar();
                         }
                     }

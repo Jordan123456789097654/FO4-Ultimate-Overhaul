@@ -113,6 +113,50 @@ namespace FO4Overhaul
         catch (...) {}
     }
 
+    inline void SaveState()
+    {
+        try
+        {
+            std::filesystem::create_directories(GetPluginDir());
+            auto& st = GetSyndicateState();
+            nlohmann::json j = {
+                {"claimedSettlements", st.claimedSettlements},
+                {"stashCaps", st.stashCaps},
+                {"stashChems", st.stashChems},
+                {"totalKills", st.totalKills},
+                {"squadCount", st.squadCount},
+                {"activeContractType", st.activeContractType},
+                {"activeContractDesc", st.activeContractDesc},
+                {"activeContractReward", st.activeContractReward}
+            };
+            std::ofstream f(GetPluginDir() + "\\FO4UltimateOverhaul_save.json");
+            f << j.dump(2);
+        }
+        catch (...) {}
+    }
+
+    inline void LoadState()
+    {
+        try
+        {
+            std::string path = GetPluginDir() + "\\FO4UltimateOverhaul_save.json";
+            if (!std::filesystem::exists(path)) return;
+            std::ifstream f(path);
+            nlohmann::json j;
+            f >> j;
+            auto& st = GetSyndicateState();
+            if (j.contains("claimedSettlements")) st.claimedSettlements = j["claimedSettlements"].get<std::vector<std::string>>();
+            if (j.contains("stashCaps")) st.stashCaps = j["stashCaps"];
+            if (j.contains("stashChems")) st.stashChems = j["stashChems"];
+            if (j.contains("totalKills")) st.totalKills = j["totalKills"];
+            if (j.contains("squadCount")) st.squadCount = j["squadCount"];
+            if (j.contains("activeContractType")) st.activeContractType = j["activeContractType"];
+            if (j.contains("activeContractDesc")) st.activeContractDesc = j["activeContractDesc"];
+            if (j.contains("activeContractReward")) st.activeContractReward = j["activeContractReward"];
+        }
+        catch (...) {}
+    }
+
     inline void SaveConfig()
     {
         try

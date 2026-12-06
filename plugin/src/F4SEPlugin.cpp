@@ -40,6 +40,7 @@ extern "C" __declspec(dllexport) F4SEPluginVersionData F4SEPlugin_Version = {
 extern "C" __declspec(dllexport) bool F4SEPlugin_Load(const F4SEInterface* f4se)
 {
     FO4Overhaul::LoadConfig();
+    FO4Overhaul::LoadState();
     std::thread([]()
     {
         Sleep(2500);
@@ -53,6 +54,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
     if (ul_reason_for_call == DLL_PROCESS_DETACH)
     {
         FO4Overhaul::SaveConfig();
+        FO4Overhaul::SaveState();
         FO4Overhaul::ShutdownOverlayHook();
     }
     return TRUE;

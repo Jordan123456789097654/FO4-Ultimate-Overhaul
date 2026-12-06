@@ -8,7 +8,14 @@ namespace FO4Overhaul
     {
         const char* name;
         const char* formId;
-        const char* category; // Weapon, Armor, Ammo, Chem, Junk, Legendary
+        const char* category; // Currency, Weapon, Armor, Ammo, Chem, Junk
+    };
+
+    struct LegendaryEntry
+    {
+        const char* name;
+        const char* omodId;
+        const char* desc;
     };
 
     struct LocationEntry
@@ -36,10 +43,12 @@ namespace FO4Overhaul
     void ApplyEconomyAndSettlementSettings();
     void SpawnPowerArmorSet(int paIndex, bool addJetpack, bool maxUpgrade, bool addFusionCores);
     void GiveItemById(const std::string& formId, int qty);
-    void SpawnRivalRaid(int factionIndex);
+    void SpawnRivalRaid(int factionIndex, int count = 4);
     void TickSyndicateTimers(float dt);
+    const char* GetSyndicateRank(int claimedCount);
 
     const std::vector<GameItemEntry>& GetItemCatalog();
+    const std::vector<LegendaryEntry>& GetLegendaryCatalog();
     const std::vector<LocationEntry>& GetLocationCatalog();
     const std::vector<PowerArmorEntry>& GetPowerArmorCatalog();
     const std::vector<const char*>& GetSettlementNames();
