@@ -94,6 +94,27 @@ namespace FO4Overhaul
             return 0;
         }
 
+        // Quick hotkeys (work with the menu closed)
+        if (msg == WM_KEYDOWN && !g_menuOpen && !g_viewerDiscretionPending && GetConfig().enableCheatsModule)
+        {
+            if (wParam == VK_F6)
+            {
+                QueueConsoleCommands({ "player.resethealth", "player.setav rads 0" });
+                return 0;
+            }
+            if (wParam == VK_F7)
+            {
+                g_godMode = !g_godMode;
+                QueueConsoleCommands({ "tgm" });
+                return 0;
+            }
+            if (wParam == VK_F8)
+            {
+                QueueConsoleCommands({ "EnablePlayerControls", "cam" });
+                return 0;
+            }
+        }
+
         if (g_viewerDiscretionPending || g_menuOpen)
         {
             if (ImGui_ImplWin32_WndProcHandler(hWnd, msg, wParam, lParam))
@@ -718,6 +739,24 @@ namespace FO4Overhaul
             SpawnRivalRaid(2, 6);
     }
 
+    // ------------------------------------------------------------------ Quests & Progress
+    static void DrawQuestsTab()
+    {
+        ImGui::Text("Quest Helpers:");
+        if (ImGui::Button("Toggle Quest Targets (sqt)", ImVec2(240, 30))) QueueConsoleCommands({ "sqt" });
+        ImGui::SameLine();
+        if (ImGui::Button("Show Player Position (getpos)", ImVec2(240, 30))) QueueConsoleCommands({ "player.getpos x", "player.getpos y", "player.getpos z" });
+
+        ImGui::Separator();
+        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "Danger zone (can break quest progress - save first!):");
+        if (ImGui::Button("Complete ALL Quest Objectives", ImVec2(260, 30))) QueueConsoleCommands({ "caqs" });
+        ImGui::SameLine();
+        if (ImGui::Button("Reset Player Crime/Faction Alarm", ImVec2(260, 30))) QueueConsoleCommands({ "player.paycrimegold 1 1" });
+
+        ImGui::Separator();
+        ImGui::Text("Hotkeys (menu closed): F5 = Hub | F6 = Full Heal | F7 = God Mode | F8 = Skip Cutscene");
+    }
+
     static HRESULT __stdcall HookedPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags)
     {
         if (!g_imguiInit)
@@ -798,6 +837,7 @@ namespace FO4Overhaul
                             if (ImGui::BeginTabItem("Items & PA")) { DrawItemsPowerArmorTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Loadouts")) { DrawLoadoutsTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Mayhem & World")) { DrawMayhemWorldTab(); ImGui::EndTabItem(); }
+                            if (ImGui::BeginTabItem("Quests")) { DrawQuestsTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Fast Travel")) { DrawFastTravelTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Settings")) { DrawSettingsTab(); ImGui::EndTabItem(); }
                             ImGui::EndTabBar();

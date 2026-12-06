@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -42,7 +42,7 @@ namespace FO4UltimateOverhaul.Installer
 
     internal static class Program
     {
-        public const string BundledVersion = "1.0.0";
+        public const string BundledVersion = "1.1.0";
         private const string VersionJsonUrl = "https://raw.githubusercontent.com/Jordan123456789097654/FO4-Ultimate-Overhaul/main/version.json";
         public const string PluginDownloadUrl = "https://github.com/Jordan123456789097654/FO4-Ultimate-Overhaul/releases/latest/download/FO4UltimateOverhaul.dll";
 
@@ -165,7 +165,7 @@ namespace FO4UltimateOverhaul.Installer
 
         public MainForm()
         {
-            Text = "FO4 Ultimate Overhaul — Installer & Launcher v" + Program.BundledVersion;
+            Text = "FO4 Ultimate Overhaul â€” Installer & Launcher v" + Program.BundledVersion;
             Size = new Size(780, 780);
             MinimumSize = new Size(760, 770);
             StartPosition = FormStartPosition.CenterScreen;
@@ -198,7 +198,7 @@ namespace FO4UltimateOverhaul.Installer
             };
             var lblSub = new Label
             {
-                Text = "All-in-One F5 Hub • Extreme Gore • Squads • Syndicate • Settlements • Power Armor",
+                Text = "All-in-One F5 Hub â€¢ Extreme Gore â€¢ Squads â€¢ Syndicate â€¢ Settlements â€¢ Power Armor",
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = _muted,
                 AutoSize = true,
@@ -519,13 +519,13 @@ namespace FO4UltimateOverhaul.Installer
             }
             else if (!hasF4se)
             {
-                _lblStatusPill.Text = "FO4 v" + ver + " • F4SE Missing (install F4SE first)";
+                _lblStatusPill.Text = "FO4 v" + ver + " â€¢ F4SE Missing (install F4SE first)";
                 _lblStatusPill.ForeColor = _accentAmber;
                 _btnLaunch.Enabled = false;
             }
             else
             {
-                _lblStatusPill.Text = "FO4 v" + ver + " • F4SE Ready (" + dll + ")";
+                _lblStatusPill.Text = "FO4 v" + ver + " â€¢ F4SE Ready (" + dll + ")";
                 _lblStatusPill.ForeColor = _accentGreen;
                 _btnLaunch.Enabled = true;
             }
@@ -718,3 +718,4 @@ namespace FO4UltimateOverhaul.Installer
         }
     }
 }
+
