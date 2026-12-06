@@ -658,6 +658,66 @@ namespace FO4Overhaul
         ImGui::TextDisabled("Config: Data\\F4SE\\Plugins\\FO4UltimateOverhaul.json");
     }
 
+    // ------------------------------------------------------------------ Mayhem & World
+    static bool g_hudHidden = false;
+    static bool g_noNpcCollision = false;
+    static float g_gravity = 1.0f;
+    static int g_bigExplosion = 1;
+
+    static void DrawMayhemWorldTab()
+    {
+        ImGui::Text("World Toggles:");
+        if (ImGui::Checkbox("Hide HUD (tm)", &g_hudHidden)) QueueConsoleCommands({ "tm" });
+        ImGui::SameLine();
+        if (ImGui::Button("Take Screenshot")) QueueConsoleCommands({ "screenshot" });
+        ImGui::SameLine();
+        if (ImGui::Button("Toggle Fog (tfow)")) QueueConsoleCommands({ "tfow" });
+        if (ImGui::Button("Toggle Grass (tgrass)")) QueueConsoleCommands({ "tgrass" });
+        ImGui::SameLine();
+        if (ImGui::Button("Toggle Sky (tsky)")) QueueConsoleCommands({ "tsky" });
+        ImGui::SameLine();
+        if (ImGui::Button("Toggle Water (twat)")) QueueConsoleCommands({ "twat" });
+        ImGui::SameLine();
+        if (ImGui::Button("Toggle Wireframe (twf)")) QueueConsoleCommands({ "twf" });
+
+        if (ImGui::SliderFloat("Gravity", &g_gravity, 0.1f, 3.0f, "%.1fx"))
+            QueueConsoleCommands({ "setgs fGravityMultiplier " + std::to_string(g_gravity) });
+
+        ImGui::Separator();
+        ImGui::Text("Mayhem (Crosshair / Nearby):");
+        ImGui::SliderInt("Explosion Count", &g_bigExplosion, 1, 10);
+        if (ImGui::Button("Mini Nuke Blast", ImVec2(180, 30)))
+            QueueConsoleCommands({ "player.placeatme 000E6B2F " + std::to_string(g_bigExplosion) });
+        ImGui::SameLine();
+        if (ImGui::Button("Grenade Barrage", ImVec2(180, 30)))
+            QueueConsoleCommands({ "player.placeatme 0001E8A9 " + std::to_string(g_bigExplosion * 3) });
+        ImGui::SameLine();
+        if (ImGui::Button("Lightning/Radstorm Spawn", ImVec2(200, 30)))
+            QueueConsoleCommands({ "fw 001C3D5E" });
+
+        if (ImGui::Button("Kill Crosshair NPC", ImVec2(180, 30))) QueueConsoleCommands({ "kill" });
+        ImGui::SameLine();
+        if (ImGui::Button("Set Crosshair NPC Hostile", ImVec2(200, 30))) QueueConsoleCommands({ "setav aggression 2" });
+        ImGui::SameLine();
+        if (ImGui::Button("Freeze Crosshair NPC (pause AI)", ImVec2(220, 30))) QueueConsoleCommands({ "setav paralysis 1" });
+
+        ImGui::Separator();
+        ImGui::Text("Quick Teleports:");
+        if (ImGui::Button("Teleport to Crosshair (moveto player)", ImVec2(260, 28))) QueueConsoleCommands({ "player.moveto player" });
+        ImGui::SameLine();
+        if (ImGui::Button("Bring Crosshair NPC to Me", ImVec2(220, 28))) QueueConsoleCommands({ "moveto player" });
+        ImGui::SameLine();
+        if (ImGui::Button("Kill Console Selection (kill)", ImVec2(220, 28))) QueueConsoleCommands({ "kill" });
+
+        ImGui::Separator();
+        ImGui::Text("Gore Test Range:");
+        if (ImGui::Button("Spawn Raider Target Squad (8)", ImVec2(260, 30)))
+            SpawnRivalRaid(0, 8);
+        ImGui::SameLine();
+        if (ImGui::Button("Spawn Super Mutant Horde (6)", ImVec2(260, 30)))
+            SpawnRivalRaid(2, 6);
+    }
+
     static HRESULT __stdcall HookedPresent(IDXGISwapChain* pSwapChain, UINT SyncInterval, UINT Flags)
     {
         if (!g_imguiInit)
@@ -737,6 +797,7 @@ namespace FO4Overhaul
                             if (ImGui::BeginTabItem("Settlements")) { DrawSettlementsEconomyTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Items & PA")) { DrawItemsPowerArmorTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Loadouts")) { DrawLoadoutsTab(); ImGui::EndTabItem(); }
+                            if (ImGui::BeginTabItem("Mayhem & World")) { DrawMayhemWorldTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Fast Travel")) { DrawFastTravelTab(); ImGui::EndTabItem(); }
                             if (ImGui::BeginTabItem("Settings")) { DrawSettingsTab(); ImGui::EndTabItem(); }
                             ImGui::EndTabBar();

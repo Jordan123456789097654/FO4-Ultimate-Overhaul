@@ -10,11 +10,12 @@ struct F4SEPluginVersionData
     uint32_t pluginVersion;
     char name[256];
     char author[256];
-    char supportEmail[252];
-    uint32_t versionIndependenceEx;
-    uint32_t versionIndependence;
+    uint32_t addressIndependence;
+    uint32_t structureIndependence;
     uint32_t compatibleVersions[16];
     uint32_t seVersionRequired;
+    uint32_t reservedNonBreaking;
+    uint32_t reserved[16];
 };
 
 struct F4SEInterface
@@ -27,14 +28,15 @@ struct F4SEInterface
 
 extern "C" __declspec(dllexport) F4SEPluginVersionData F4SEPlugin_Version = {
     1,
-    1,
+    110,
     "FO4UltimateOverhaul",
     "Jordan",
-    "",
-    0,
-    1 | 2, // AddressIndependence + StructureIndependence
+    1, // address independent (no game addresses used)
+    1, // no game structs used
     { 0 },
-    0
+    0,
+    0,
+    { 0 }
 };
 
 extern "C" __declspec(dllexport) bool F4SEPlugin_Load(const F4SEInterface* f4se)
