@@ -1,0 +1,5 @@
+plugin/build/
+installer/bin/
+installer/obj/
+*.user
+*.suo
